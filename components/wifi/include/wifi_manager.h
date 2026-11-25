@@ -1,12 +1,11 @@
 #pragma once
 
 #include "esp_err.h"
+#include <stdint.h>
 
 typedef enum {
     WIFI_APP_CONNECTED,
     WIFI_APP_DISCONNECTED,
-    WIFI_TCP_CLIENT_CONNECTED,
-    WIFI_TCP_CLIENT_DISCONNECTED
 } wifi_app_status_t;
 
 typedef void (*wifi_state_cb_t)(wifi_app_status_t status);

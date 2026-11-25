@@ -21,6 +21,11 @@
 #include <string.h>
 #include <sys/param.h>
 
+#define WIFI_AP_SSID "Stage_LED"
+#define WIFI_AP_PASS "12345678"
+#define WIFI_AP_CHANNEL 1
+#define TCP_SERVER_PORT 1234
+
 #define HEADER_SIZE 6
 #define RX_BUFFER_SIZE    1024
 #define TX_BUFFER_SIZE    1024
@@ -40,19 +45,11 @@ static void tcp_server_task(void *pvParameters);
 static void internal_wifi_event_handler(void* arg, esp_event_base_t event_base,
                                         int32_t event_id, void* event_data)
 {
-    if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START) {
-        esp_wifi_connect();
+    if (event_base != WIFI_EVENT) {
+        return;
     }
-    if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
-        if (s_app_callback) s_app_callback(WIFI_APP_DISCONNECTED);
-        if (s_tcp_server_task_handle != NULL) {
-            vTaskDelete(s_tcp_server_task_handle);
-            s_tcp_server_task_handle = NULL;
-        }
-    } 
-    else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
-        if (s_app_callback) s_app_callback(WIFI_APP_CONNECTED);
 
+    if (event_id == WIFI_EVENT_AP_START) {
         if (s_tcp_server_task_handle == NULL) {
             xTaskCreate(
                 tcp_server_task,
@@ -75,26 +72,28 @@ esp_err_t wifi_init(wifi_state_cb_t wifi_state_callback, wifi_data_cb_t wifi_dat
 
     CHECK_ERR(esp_netif_init());
     
-    if (esp_netif_create_default_wifi_sta() == NULL) return ESP_FAIL;
+    if (esp_netif_create_default_wifi_ap() == NULL) return ESP_FAIL;
 
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     CHECK_ERR(esp_wifi_init(&cfg));
 
     CHECK_ERR(esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, 
                                                   &internal_wifi_event_handler, NULL, NULL));
-    CHECK_ERR(esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP, 
-                                                  &internal_wifi_event_handler, NULL, NULL));
 
     wifi_config_t wifi_config = {
-        .sta = {
-            .ssid = "Kinga",
-            .password = "Krajzega2462",
+        .ap = {
+            .ssid = WIFI_AP_SSID,
+            .ssid_len = sizeof(WIFI_AP_SSID) - 1,
+            .channel = WIFI_AP_CHANNEL,
+            .password = WIFI_AP_PASS,
+            .max_connection = 4,
+            .authmode = (sizeof(WIFI_AP_PASS) > 1) ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN,
         },
     };
 
-    CHECK_ERR(esp_wifi_set_mode(WIFI_MODE_STA));
-    CHECK_ERR(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
-    
+    CHECK_ERR(esp_wifi_set_mode(WIFI_MODE_AP));
+    CHECK_ERR(esp_wifi_set_config(WIFI_IF_AP, &wifi_config));
+
     CHECK_ERR(esp_wifi_start());
 
     return ESP_OK;
@@ -135,32 +134,62 @@ static bool recv_exact(int sock, uint8_t *buf, size_t target_len)
     return recv_exact_timeout(sock, buf, target_len, -1);
 }
 
-static void close_client_session()
+static void close_client_session(void)
 {
-    if (s_client_sock >= 0) {
-        close(s_client_sock);
+    int sock_to_close = -1;
+
+    if (xSemaphoreTake(s_tx_mutex, portMAX_DELAY) == pdTRUE) {
+        sock_to_close = s_client_sock;
         s_client_sock = -1;
+        xSemaphoreGive(s_tx_mutex);
+    }
+
+    if (sock_to_close >= 0) {
+        close(sock_to_close);
         if (s_app_callback) {
-            s_app_callback(WIFI_TCP_CLIENT_DISCONNECTED);
+            s_app_callback(WIFI_APP_DISCONNECTED);
         }
     }
 }
 
+static void enable_tcp_keepalive(int sock)
+{
+    int keepalive = 1;
+    int keepidle = 5;
+    int keepintvl = 2;
+    int keepcnt = 3;
+
+    setsockopt(sock, SOL_SOCKET, SO_KEEPALIVE, &keepalive, sizeof(keepalive));
+    setsockopt(sock, IPPROTO_TCP, TCP_KEEPIDLE, &keepidle, sizeof(keepidle));
+    setsockopt(sock, IPPROTO_TCP, TCP_KEEPINTVL, &keepintvl, sizeof(keepintvl));
+    setsockopt(sock, IPPROTO_TCP, TCP_KEEPCNT, &keepcnt, sizeof(keepcnt));
+}
+
 static void tcp_server_task(void *pvParameters)
 {
-    struct sockaddr_in dest_addr;
-    dest_addr.sin_addr.s_addr = htonl(INADDR_ANY);
-    dest_addr.sin_family = AF_INET;
-    dest_addr.sin_port = htons(1234);
+    struct sockaddr_in dest_addr = {
+        .sin_addr.s_addr = htonl(INADDR_ANY),
+        .sin_family = AF_INET,
+        .sin_port = htons(TCP_SERVER_PORT),
+    };
 
     int listen_sock = socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
     if (listen_sock < 0) {
+        s_tcp_server_task_handle = NULL;
         vTaskDelete(NULL);
         return;
     }
 
-    bind(listen_sock, (struct sockaddr *)&dest_addr, sizeof(dest_addr));
-    listen(listen_sock, 1);
+    int opt = 1;
+    setsockopt(listen_sock, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+
+
+    if (bind(listen_sock, (struct sockaddr *)&dest_addr, sizeof(dest_addr)) != 0 || listen(listen_sock, 1) != 0) {
+        close(listen_sock);
+        s_tcp_server_task_handle = NULL;
+        vTaskDelete(NULL);
+        return;
+    }
 
     while (1) {
         fd_set read_fds;
@@ -180,17 +209,25 @@ static void tcp_server_task(void *pvParameters)
             continue;
         }
 
-        // second client connecting
-        if (FD_ISSET(listen_sock, &read_fds)) {
+        // client connecting
+       if (FD_ISSET(listen_sock, &read_fds)) {
             struct sockaddr_in source_addr;
             socklen_t addr_len = sizeof(source_addr);
             int new_sock = accept(listen_sock, (struct sockaddr *)&source_addr, &addr_len);
-            
+
             if (new_sock >= 0) {
                 if (s_client_sock >= 0) {
                     close(new_sock);
                 } else {
+                    enable_tcp_keepalive(new_sock);
+
+                    xSemaphoreTake(s_tx_mutex, portMAX_DELAY);
                     s_client_sock = new_sock;
+                    xSemaphoreGive(s_tx_mutex);
+
+                    if (s_app_callback) {
+                        s_app_callback(WIFI_APP_CONNECTED);
+                    }
                 }
             }
         }
@@ -225,9 +262,6 @@ static void tcp_server_task(void *pvParameters)
             wifi_tcp_send("WAC", NULL, 0);
         }
     }
-    
-    close(listen_sock);
-    vTaskDelete(NULL);
 }
 
 static bool send_exact(int sock, const uint8_t *buf, size_t len)
