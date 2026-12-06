@@ -50,8 +50,6 @@ static void i2s_rx_task(void *arg)
             if (s_callback) {
                 s_callback(s_left_buf, s_right_buf, I2S_FRAMES_PER_CHUNK);
             }
-        } else {
-            //TODO: throw error screen
         }
     }
 }
@@ -69,7 +67,7 @@ esp_err_t pcm1808_init(i2s_rx_callback_t cb)
 
     i2s_std_config_t std_cfg = {
         .clk_cfg = {
-            .sample_rate_hz = 96000,
+            .sample_rate_hz = 48000,
             .clk_src = I2S_CLK_SRC_DEFAULT,
             .mclk_multiple = I2S_MCLK_MULTIPLE_384,
         },

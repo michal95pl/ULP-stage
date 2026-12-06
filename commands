@@ -1,0 +1,7 @@
+idf.py -B build_stage -D SDKCONFIG="sdkconfig.stage" -D SDKCONFIG_DEFAULTS="sdkconfig.defaults.stage" build
+
+idf.py -B build_mobile -D SDKCONFIG="sdkconfig.mobile" -D SDKCONFIG_DEFAULTS="sdkconfig.defaults.mobile" build
+
+idf.py -B build_stage -p COM4 flash monitor
+
+idf.py -B build_mobile -p COM5 flash monitor

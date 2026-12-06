@@ -38,7 +38,8 @@
         "status_json_app.h": "c"
     },
     "idf.customExtraVars": {
-        "IDF_TARGET": "esp32s3"
+        "IDF_TARGET": "esp32s3",
+        "OPENOCD_USB_ADAPTER_LOCATION": "1-7"
     },
     "idf.currentSetup": "C:\\Users\\micha\\esp\\v5.3.2\\esp-idf",
     "idf.port": "COM4"

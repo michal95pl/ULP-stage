@@ -1,5 +1,7 @@
 #include "wifi_manager.h"
 
+#include "sdkconfig.h"
+
 #include <app_utils.h>
 
 #include "esp_wifi.h"
@@ -21,8 +23,9 @@
 #include <string.h>
 #include <sys/param.h>
 
-#define WIFI_AP_SSID "Stage_LED"
-#define WIFI_AP_PASS "12345678"
+#define WIFI_AP_SSID CONFIG_WIFI_AP_SSID
+#define WIFI_AP_PASS CONFIG_WIFI_AP_PASS
+
 #define WIFI_AP_CHANNEL 1
 #define TCP_SERVER_PORT 1234
 
@@ -37,6 +40,8 @@ static wifi_state_cb_t s_app_callback = NULL;
 static wifi_data_cb_t s_data_callback = NULL;
 
 static int s_client_sock = -1;
+static bool s_enabled_connections = true;
+
 static uint8_t rx_buffer[RX_BUFFER_SIZE];
 static uint8_t tx_buffer[TX_BUFFER_SIZE];
 
@@ -145,10 +150,28 @@ static void close_client_session(void)
     }
 
     if (sock_to_close >= 0) {
+        shutdown(sock_to_close, SHUT_RDWR);
         close(sock_to_close);
         if (s_app_callback) {
             s_app_callback(WIFI_APP_DISCONNECTED);
         }
+    }
+}
+
+void wifi_tcp_set_connections_enabled(bool enabled)
+{
+    int sock_to_shutdown = -1;
+
+    if (xSemaphoreTake(s_tx_mutex, portMAX_DELAY) == pdTRUE) {
+        s_enabled_connections = enabled;
+        if (!enabled && s_client_sock >= 0) {
+            sock_to_shutdown = s_client_sock;
+        }
+        xSemaphoreGive(s_tx_mutex);
+    }
+
+    if (sock_to_shutdown >= 0) {
+        shutdown(sock_to_shutdown, SHUT_RDWR);
     }
 }
 
@@ -210,21 +233,26 @@ static void tcp_server_task(void *pvParameters)
         }
 
         // client connecting
-       if (FD_ISSET(listen_sock, &read_fds)) {
+        if (FD_ISSET(listen_sock, &read_fds)) {
             struct sockaddr_in source_addr;
             socklen_t addr_len = sizeof(source_addr);
             int new_sock = accept(listen_sock, (struct sockaddr *)&source_addr, &addr_len);
 
             if (new_sock >= 0) {
-                if (s_client_sock >= 0) {
+                bool reject = false;
+
+                xSemaphoreTake(s_tx_mutex, portMAX_DELAY);
+                if (s_client_sock >= 0 || !s_enabled_connections) {
+                    reject = true;
+                } else {
+                    s_client_sock = new_sock;
+                }
+                xSemaphoreGive(s_tx_mutex);
+
+                if (reject) {
                     close(new_sock);
                 } else {
                     enable_tcp_keepalive(new_sock);
-
-                    xSemaphoreTake(s_tx_mutex, portMAX_DELAY);
-                    s_client_sock = new_sock;
-                    xSemaphoreGive(s_tx_mutex);
-
                     if (s_app_callback) {
                         s_app_callback(WIFI_APP_CONNECTED);
                     }

@@ -1,0 +1,22 @@
+menu "Device Target Configuration"
+
+    choice DEVICE_ROLE
+        prompt "Target Device Role"
+        default DEVICE_STAGE
+
+        config DEVICE_STAGE
+            bool "Stage"
+        config DEVICE_MOBILE
+            bool "Mobile"
+    endchoice
+
+    config WIFI_AP_SSID
+        string "Wi-Fi AP SSID"
+        default "Stage_LED" if DEVICE_STAGE
+        default "Mobile_LED" if DEVICE_MOBILE
+
+    config WIFI_AP_PASS
+        string "Wi-Fi AP Password"
+        default "12345678"
+
+endmenu
