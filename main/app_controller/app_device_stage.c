@@ -4,6 +4,7 @@
 #include "wifi_manager.h"
 #include "esp_log.h"
 #include "freertos/task.h"
+#include "gui_manager.h"
 
 static const char *TAG = "APP_STAGE";
 
@@ -45,6 +46,7 @@ static esp_err_t apply_sync_state(bool active)
         st->synch = active;
     }
     s_sync_state = active ? SYNC_ACTIVE : SYNC_DISACTIVE;
+    gui_set_sync_active(active);
     ESP_LOGI(TAG, "Sync state -> %s", active ? "ACTIVE" : "DISACTIVE");
 
     if (espnow_manager_is_connected()) {

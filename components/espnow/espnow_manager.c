@@ -31,6 +31,9 @@ static const uint8_t s_alive_frame[6] = {'A', 'L', 'V', 0x00, 0x00, 0x00};
 
 static SemaphoreHandle_t s_tx_mutex = NULL;
 
+static volatile int8_t s_last_rssi = -95;
+static volatile int8_t s_last_noise_floor = -95;
+
 typedef enum {
     EVT_RECV_DATA,
     EVT_SEND_DONE,
@@ -146,6 +149,11 @@ static void espnow_recv_cb(const esp_now_recv_info_t *info, const uint8_t *data,
 
     if (memcmp(info->src_addr, s_target_mac, ESP_NOW_ETH_ALEN) != 0) {
         return;
+    }
+
+    if (info->rx_ctrl != NULL) {
+        s_last_rssi = (int8_t)info->rx_ctrl->rssi;
+        s_last_noise_floor = (int8_t)info->rx_ctrl->noise_floor;
     }
 
     espnow_evt_t evt = {
@@ -344,4 +352,14 @@ esp_err_t espnow_manager_send(const uint8_t *frame, uint16_t frame_len)
 bool espnow_manager_is_connected(void)
 {
     return (s_current_state == ESPNOW_CONNECTED);
+}
+
+void espnow_manager_get_radio_stats(int8_t *rssi, int8_t *noise_floor)
+{
+    if (rssi != NULL) {
+        *rssi = s_last_rssi;
+    }
+    if (noise_floor != NULL) {
+        *noise_floor = s_last_noise_floor;
+    }
 }

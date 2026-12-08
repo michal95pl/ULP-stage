@@ -7,6 +7,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
+#include "gui_manager.h"
 
 static const char *TAG = "APP_CTRL";
 
@@ -72,6 +73,8 @@ static esp_err_t handle_protocol_cmd(const received_cmd_t *cmd)
 
 static void handle_wifi_state(wifi_state_t state)
 {
+    gui_set_wifi_connected(state == WIFI_APP_CONNECTED);
+
     if (state == WIFI_APP_CONNECTED) {
         ESP_LOGI(TAG, "Wi-Fi TCP client connected -> sending WHO");
         const char *who = app_device_get_who_payload();
@@ -84,6 +87,8 @@ static void handle_wifi_state(wifi_state_t state)
 
 static void handle_espnow_state(espnow_state_t state)
 {
+    gui_set_espnow_connected(state == ESPNOW_CONNECTED);
+
     ESP_LOGI(TAG, "ESP-NOW link %s", (state == ESPNOW_CONNECTED) ? "CONNECTED" : "DISCONNECTED");
     app_tunnel_on_espnow_state(state);
     app_device_on_espnow_state(state);

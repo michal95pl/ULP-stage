@@ -4,6 +4,7 @@
 #include "mobile_state.h"
 #include "esp_log.h"
 #include <string.h>
+#include "gui_manager.h"
 
 static const char *TAG = "APP_MOBILE";
 
@@ -96,7 +97,9 @@ esp_err_t app_device_handle_cmd(const received_cmd_t *cmd)
             return handle_read_display_frame(cmd->data.read_display_frame.display_id);
 
         case CMD_SYNC_MODE:
-            st->synch = cmd->data.sync_mode.active;
+            bool active = cmd->data.sync_mode.active;
+            st->synch = active;
+            gui_set_sync_active(active);
             return ESP_OK;
 
         default:

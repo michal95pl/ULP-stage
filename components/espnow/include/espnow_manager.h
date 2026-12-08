@@ -19,3 +19,5 @@ esp_err_t espnow_manager_send(const uint8_t *frame, uint16_t frame_len);
 void espnow_manager_set_host(bool is_host);
 
 bool espnow_manager_is_connected(void);
+
+void espnow_manager_get_radio_stats(int8_t *rssi, int8_t *noise_floor);
