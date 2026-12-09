@@ -65,6 +65,13 @@ static esp_err_t rmt_led_strip_encoder_reset(rmt_encoder_t *encoder)
     return ESP_OK;
 }
 
+static bool IRAM_ATTR rmt_tx_done_cb(rmt_channel_handle_t tx_chan, const rmt_tx_done_event_data_t *edata, void *user_ctx)
+{
+    ws2812_strip_t *strip = (ws2812_strip_t *)user_ctx;
+    atomic_store(&strip->tx_busy, false);
+    return false;
+}
+
 esp_err_t ws2812_init(ws2812_strip_t *strip, gpio_num_t gpio_num)
 {
     if (!strip) return ESP_ERR_INVALID_ARG;
@@ -98,20 +105,38 @@ esp_err_t ws2812_init(ws2812_strip_t *strip, gpio_num_t gpio_num)
         .level1 = 0, .duration1 = 250,
     };
 
+    atomic_init(&strip->tx_busy, false);
+
+    rmt_tx_event_callbacks_t cbs = {
+        .on_trans_done = rmt_tx_done_cb,
+    };
+    CHECK_ERR(rmt_tx_register_event_callbacks(strip->channel, &cbs, strip));
+
     return rmt_enable(strip->channel);
 }
 
-esp_err_t ws2812_send(ws2812_strip_t *strip, const uint8_t *pixel_data, size_t data_size)
+esp_err_t ws2812_send_async(ws2812_strip_t *strip, const uint8_t *pixel_data, size_t data_size)
 {
     if (!strip || !pixel_data) {
         return ESP_ERR_INVALID_ARG;
+    }
+    if (atomic_load(&strip->tx_busy)) {
+        return ESP_ERR_INVALID_STATE;
     }
 
     rmt_transmit_config_t tx_config = {
         .loop_count = 0,
     };
 
-    CHECK_ERR(rmt_transmit(strip->channel, &strip->encoder.base, pixel_data, data_size, &tx_config));
+    atomic_store(&strip->tx_busy, true);
+    esp_err_t err = rmt_transmit(strip->channel, &strip->encoder.base, pixel_data, data_size, &tx_config);
+    if (err != ESP_OK) {
+        atomic_store(&strip->tx_busy, false);
+    }
+    return err;
+}
 
-    return rmt_tx_wait_all_done(strip->channel, 1000);
+bool ws2812_is_busy(ws2812_strip_t *strip)
+{
+    return atomic_load(&strip->tx_busy);
 }
