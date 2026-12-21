@@ -4,6 +4,7 @@
 #include "driver/rmt_tx.h"
 #include "driver/gpio.h"
 #include "esp_err.h"
+#include <stdatomic.h>
 
 typedef struct {
     rmt_encoder_t base;

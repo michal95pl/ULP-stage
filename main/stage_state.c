@@ -4,13 +4,17 @@
 
 static stage_state_t s_state = {
     .synch = false,
+    .eq_gain = 38,
+    .eq_peak_decay = 79,
+    .vu_gain = 38,
+    .vu_peak_decay = 79,
     .addressable_strips = {
-        [0] = { .brightness = 100, .color1 = { .r = 255, .g = 255, .b = 255 } },
-        [1] = { .brightness = 100, .color1 = { .r = 255, .g = 255, .b = 255 } },
+        [0] = { .brightness = 100, .speed_effect = 50, .color1 = { .r = 0, .g = 0, .b = 0 }, .color2 = { .r = 0, .g = 0, .b = 0 } },
+        [1] = { .brightness = 100, .speed_effect = 50, .color1 = { .r = 0, .g = 0, .b = 0 }, .color2 = { .r = 0, .g = 0, .b = 0 } },
     },
     .analog_strips = {
-        [0] = { .brightness = 100, .color1 = { .r = 255, .g = 255, .b = 255 } },
-        [1] = { .brightness = 100, .color1 = { .r = 255, .g = 255, .b = 255 } },
+        [0] = { .brightness = 100, .speed_effect = 50, .color1 = { .r = 0, .g = 0, .b = 0 }, .color2 = { .r = 0, .g = 0, .b = 0 } },
+        [1] = { .brightness = 100, .speed_effect = 50, .color1 = { .r = 0, .g = 0, .b = 0 }, .color2 = { .r = 0, .g = 0, .b = 0 } },
     },
 };
 
@@ -19,7 +23,7 @@ stage_state_t *stage_state_get(void)
     return &s_state;
 }
 
-static cJSON *encode_rgb(const stage_rgb_t *color)
+static cJSON *encode_rgb(const led_rgb_t *color)
 {
     cJSON *obj = cJSON_CreateObject();
     if (obj == NULL) {
@@ -32,7 +36,7 @@ static cJSON *encode_rgb(const stage_rgb_t *color)
     return obj;
 }
 
-static cJSON *encode_strip(const stage_led_strip_t *strip)
+static cJSON *encode_strip(const led_effect_cfg_t *strip)
 {
     cJSON *obj = cJSON_CreateObject();
     if (obj == NULL) {
@@ -41,9 +45,6 @@ static cJSON *encode_strip(const stage_led_strip_t *strip)
 
     cJSON_AddNumberToObject(obj, "brightness", strip->brightness);
     cJSON_AddNumberToObject(obj, "effect", strip->effect);
-    cJSON_AddNumberToObject(obj, "sensitivity", strip->sensitivity);
-    cJSON_AddNumberToObject(obj, "threshold", strip->threshold);
-    cJSON_AddNumberToObject(obj, "smoothness", strip->smoothness);
     cJSON_AddNumberToObject(obj, "speedEffect", strip->speed_effect);
 
     cJSON *c1 = encode_rgb(&strip->color1);
@@ -72,6 +73,10 @@ size_t stage_state_encode_json(char *out_buf, size_t buf_size)
     }
 
     cJSON_AddBoolToObject(root, "synch", s_state.synch);
+    cJSON_AddNumberToObject(root, "eqGain", s_state.eq_gain);
+    cJSON_AddNumberToObject(root, "eqPeakDecay", s_state.eq_peak_decay);
+    cJSON_AddNumberToObject(root, "vuGain", s_state.vu_gain);
+    cJSON_AddNumberToObject(root, "vuPeakDecay", s_state.vu_peak_decay);
 
     cJSON *addr_arr = cJSON_AddArrayToObject(root, "addressableStrips");
     cJSON *analog_arr = cJSON_AddArrayToObject(root, "analogStrips");

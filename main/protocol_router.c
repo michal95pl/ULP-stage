@@ -99,6 +99,30 @@ esp_err_t protocol_router_parse_frame(const uint8_t *frame, size_t len, received
             out_cmd->data.sync.enable = (payload[0] != 0);
             return ESP_OK;
 
+        case CMD_CODE('W', 'E', 'G'):
+            if (payload_len != 1) return ESP_ERR_INVALID_SIZE;
+            out_cmd->type = CMD_SET_EQ_GAIN;
+            out_cmd->data.dsp_value.data = payload[0];
+            return ESP_OK;
+
+        case CMD_CODE('W', 'E', 'D'):
+            if (payload_len != 1) return ESP_ERR_INVALID_SIZE;
+            out_cmd->type = CMD_SET_EQ_DECAY;
+            out_cmd->data.dsp_value.data = payload[0];
+            return ESP_OK;
+
+        case CMD_CODE('W', 'V', 'G'):
+            if (payload_len != 1) return ESP_ERR_INVALID_SIZE;
+            out_cmd->type = CMD_SET_VU_GAIN;
+            out_cmd->data.dsp_value.data = payload[0];
+            return ESP_OK;
+
+        case CMD_CODE('W', 'V', 'D'):
+            if (payload_len != 1) return ESP_ERR_INVALID_SIZE;
+            out_cmd->type = CMD_SET_VU_DECAY;
+            out_cmd->data.dsp_value.data = payload[0];
+            return ESP_OK;
+
         #elif defined(CONFIG_DEVICE_MOBILE)
         case CMD_CODE('W', 'D', 'T'): {
             if (payload_len < 1) return ESP_ERR_INVALID_SIZE;

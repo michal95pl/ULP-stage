@@ -7,15 +7,15 @@ static mobile_state_t s_state = {
     .display_data = {
         .display_text = "",
         .text_color = { .r = 255, .g = 255, .b = 255 },
-        .display_brightness = 100,
+        .display_brightness = 20,
         .display_effect = MOBILE_DISPLAY_EFFECT_MATRIX,
     },
     .strip_data = {
         .brightness = 100,
         .speed_effect = 50,
-        .effect = MOBILE_STRIP_EFFECT_COLOR,
-        .first_color = { .r = 255, .g = 255, .b = 255 },
-        .second_color = { .r = 0, .g = 0, .b = 0 },
+        .effect = LED_EFFECT_SOLID,
+        .color1 = { .r = 255, .g = 255, .b = 255 },
+        .color2 = { .r = 0, .g = 0, .b = 0 },
     },
 };
 
@@ -24,7 +24,7 @@ mobile_state_t *mobile_state_get(void)
     return &s_state;
 }
 
-static cJSON *encode_rgb(const mobile_rgb_t *color)
+static cJSON *encode_rgb(const led_rgb_t *color)
 {
     cJSON *obj = cJSON_CreateObject();
     if (obj == NULL) {
@@ -58,7 +58,7 @@ static cJSON *encode_display_data(const mobile_display_data_t *display)
     return obj;
 }
 
-static cJSON *encode_strip_data(const mobile_strip_data_t *strip)
+static cJSON *encode_strip_data(const led_effect_cfg_t *strip)
 {
     cJSON *obj = cJSON_CreateObject();
     if (obj == NULL) {
@@ -69,8 +69,8 @@ static cJSON *encode_strip_data(const mobile_strip_data_t *strip)
     cJSON_AddNumberToObject(obj, "speedEffect", strip->speed_effect);
     cJSON_AddNumberToObject(obj, "effect", strip->effect);
 
-    cJSON *c1 = encode_rgb(&strip->first_color);
-    cJSON *c2 = encode_rgb(&strip->second_color);
+    cJSON *c1 = encode_rgb(&strip->color1);
+    cJSON *c2 = encode_rgb(&strip->color2);
     if (c1 == NULL || c2 == NULL) {
         cJSON_Delete(c1);
         cJSON_Delete(c2);

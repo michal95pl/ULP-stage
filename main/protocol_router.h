@@ -25,6 +25,10 @@ typedef enum {
 
 #ifdef CONFIG_DEVICE_STAGE
     CMD_SET_SYNC,
+    CMD_SET_EQ_GAIN,
+    CMD_SET_EQ_DECAY,
+    CMD_SET_VU_GAIN,
+    CMD_SET_VU_DECAY,
 #elif defined(CONFIG_DEVICE_MOBILE)
     CMD_SET_DISPLAY_TEXT,
     CMD_READ_DISPLAY_FRAME,
@@ -46,6 +50,8 @@ typedef struct {
 
         #ifdef CONFIG_DEVICE_STAGE
         struct { bool enable; } sync;
+        struct { uint8_t data; } dsp_value;
+        
         #elif defined(CONFIG_DEVICE_MOBILE)
         struct {
             uint8_t display_id;

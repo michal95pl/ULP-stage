@@ -16,8 +16,16 @@
 #include "oled_display.h"
 #include "gui_manager.h"
 
-#define OLED_SDA_PIN GPIO_NUM_6
-#define OLED_SCL_PIN GPIO_NUM_7
+
+#ifdef CONFIG_DEVICE_STAGE
+#include "audio_dsp.h"
+#include "led_stage_task.h"
+#elif CONFIG_DEVICE_MOBILE
+#include "led_mobile_task.h"
+#endif
+
+#define OLED_SDA_PIN GPIO_NUM_7
+#define OLED_SCL_PIN GPIO_NUM_6
 
 void on_wifi_state_changed(wifi_state_t status) 
 {
@@ -34,7 +42,7 @@ void on_tcp_data_received(uint8_t buffer[], uint16_t length)
     protocol_router_process_tcp_frame(buffer, length);
 }
 
-void on_espnow_data_received(uint8_t buffer[], uint16_t length)
+void on_espnow_data_received(const uint8_t buffer[], uint16_t length)
 {
     protocol_router_process_espnow_frame(buffer, length);
 }
@@ -42,7 +50,14 @@ void on_espnow_data_received(uint8_t buffer[], uint16_t length)
 #ifdef CONFIG_DEVICE_MOBILE
 static void on_audio_sync_received(const uint8_t *payload, size_t len)
 {
-    
+   
+}
+#endif
+
+#ifdef CONFIG_DEVICE_STAGE
+static void on_pcm1808_received(const int32_t *left, const int32_t *right, size_t frames)
+{
+    audio_dsp_process_samples(left, right, frames);
 }
 #endif
 
@@ -85,8 +100,15 @@ void app_main(void)
 
 #ifdef CONFIG_DEVICE_MOBILE
     ESP_ERROR_CHECK(protocol_router_init(on_audio_sync_received));
+    ESP_ERROR_CHECK(led_mobile_task_start());
 #else
     ESP_ERROR_CHECK(protocol_router_init(NULL));
+    ESP_ERROR_CHECK(led_stage_task_start());
+#endif
+
+#ifdef CONFIG_DEVICE_STAGE
+    audio_dsp_init();
+    ESP_ERROR_CHECK(pcm1808_init(on_pcm1808_received));
 #endif
 
     ESP_ERROR_CHECK(wifi_init(on_wifi_state_changed, on_tcp_data_received));

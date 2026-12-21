@@ -5,10 +5,10 @@
 #include "driver/i2s_std.h"
 #include <app_utils.h>
 
-#define MCLK_PIN  GPIO_NUM_4
-#define BCK_PIN   GPIO_NUM_5
-#define WS_PIN    GPIO_NUM_6
-#define DIN_PIN   GPIO_NUM_14
+#define MCLK_PIN  GPIO_NUM_10
+#define BCK_PIN   GPIO_NUM_12
+#define WS_PIN    GPIO_NUM_11
+#define DIN_PIN   GPIO_NUM_13
 
 #define I2S_FRAMES_PER_CHUNK  512
 

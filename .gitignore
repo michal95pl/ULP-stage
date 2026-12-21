@@ -4,3 +4,4 @@ sdkconfig.old
 .vscode/
 build_stage/
 build_mobile/
+managed_components/

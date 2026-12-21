@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <app_utils.h>
 #include <string.h>
+#include "esp_attr.h"
 
 #define RMT_RESOLUTION_HZ 10000000 // 10 MHz -> 1 tik = 100 ns
 

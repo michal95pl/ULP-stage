@@ -59,7 +59,7 @@ esp_err_t app_device_handle_cmd(const received_cmd_t *cmd)
 
         case CMD_SET_EFFECT:
             if (cmd->data.effect.index == MOBILE_IDX_STRIP) {
-                st->strip_data.effect = (mobile_strip_effect_t)cmd->data.effect.effect_id;
+                st->strip_data.effect = (uint8_t)cmd->data.effect.effect_id;
                 return ESP_OK;
             } else if (cmd->data.effect.index == MOBILE_IDX_DISPLAY) {
                 st->display_data.display_effect = (mobile_display_effect_t)cmd->data.effect.effect_id;
@@ -69,9 +69,9 @@ esp_err_t app_device_handle_cmd(const received_cmd_t *cmd)
 
         case CMD_SET_COLOR:
             if (cmd->data.color.index == MOBILE_IDX_STRIP) {
-                st->strip_data.first_color.r = cmd->data.color.r;
-                st->strip_data.first_color.g = cmd->data.color.g;
-                st->strip_data.first_color.b = cmd->data.color.b;
+                st->strip_data.color1.r = cmd->data.color.r;
+                st->strip_data.color1.g = cmd->data.color.g;
+                st->strip_data.color1.b = cmd->data.color.b;
                 return ESP_OK;
             } else if (cmd->data.color.index == MOBILE_IDX_DISPLAY) {
                 st->display_data.text_color.r = cmd->data.color.r;
@@ -79,9 +79,9 @@ esp_err_t app_device_handle_cmd(const received_cmd_t *cmd)
                 st->display_data.text_color.b = cmd->data.color.b;
                 return ESP_OK;
             } else if (cmd->data.color.index == MOBILE_IDX_STRIP_SECOND_COLOR) {
-                st->strip_data.second_color.r = cmd->data.color.r;
-                st->strip_data.second_color.g = cmd->data.color.g;
-                st->strip_data.second_color.b = cmd->data.color.b;
+                st->strip_data.color2.r = cmd->data.color.r;
+                st->strip_data.color2.g = cmd->data.color.g;
+                st->strip_data.color2.b = cmd->data.color.b;
                 return ESP_OK;
             }
             return ESP_ERR_INVALID_ARG;

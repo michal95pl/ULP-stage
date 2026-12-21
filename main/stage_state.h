@@ -4,45 +4,19 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "esp_err.h"
+#include "led_types.h"
 
 #define STAGE_DIGITAL_LED_COUNT 2
 #define STAGE_ANALOG_LED_COUNT  2
 
-typedef enum {
-    DIGITAL_EFFECT_SOLID = 0,
-    DIGITAL_EFFECT_RAINBOW,
-    DIGITAL_EFFECT_GRADIENT,
-    DIGITAL_EFFECT_AUDIO_EQ,
-    DIGITAL_EFFECT_AUDIO_VU,
-} digital_effect_t;
-
-typedef enum {
-    ANALOG_EFFECT_SOLID = 0,
-    ANALOG_EFFECT_RAINBOW,
-    ANALOG_EFFECT_AUDIO_PULSE,
-} analog_effect_t;
-
-typedef struct {
-    uint8_t r;
-    uint8_t g;
-    uint8_t b;
-} stage_rgb_t;
-
-typedef struct {
-    uint8_t brightness;
-    uint8_t effect;
-    uint8_t sensitivity;
-    uint8_t threshold;
-    uint8_t smoothness;
-    uint8_t speed_effect;
-    stage_rgb_t color1;
-    stage_rgb_t color2;
-} stage_led_strip_t;
-
 typedef struct {
     bool synch;
-    stage_led_strip_t addressable_strips[STAGE_DIGITAL_LED_COUNT];
-    stage_led_strip_t analog_strips[STAGE_ANALOG_LED_COUNT];
+    uint8_t eq_gain;
+    uint8_t eq_peak_decay;
+    uint8_t vu_gain;
+    uint8_t vu_peak_decay;
+    led_effect_cfg_t addressable_strips[STAGE_DIGITAL_LED_COUNT];
+    led_effect_cfg_t analog_strips[STAGE_ANALOG_LED_COUNT];
 } stage_state_t;
 
 /**

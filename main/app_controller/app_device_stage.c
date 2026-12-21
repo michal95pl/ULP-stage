@@ -20,7 +20,7 @@ static sync_fsm_t s_sync_state = SYNC_DISACTIVE;
 static TickType_t s_sync_connect_start = 0;
 static char s_status_json_buf[STATUS_JSON_BUF_LEN];
 
-static stage_led_strip_t *get_strip_by_index(uint8_t index)
+static led_effect_cfg_t *get_strip_by_index(uint8_t index)
 {
     stage_state_t *st = stage_state_get();
     if (index < STAGE_DIGITAL_LED_COUNT) {
@@ -89,7 +89,7 @@ esp_err_t app_device_handle_read_status(void)
 
 esp_err_t app_device_handle_cmd(const received_cmd_t *cmd)
 {
-    stage_led_strip_t *strip = NULL;
+    led_effect_cfg_t *strip = NULL;
 
     switch (cmd->type) {
         case CMD_SET_SYNC:
@@ -113,13 +113,44 @@ esp_err_t app_device_handle_cmd(const received_cmd_t *cmd)
             strip->effect = cmd->data.effect.effect_id;
             return ESP_OK;
 
-        case CMD_SET_COLOR:
-            strip = get_strip_by_index(cmd->data.color.index);
+        case CMD_SET_COLOR: {
+            uint8_t raw_idx = cmd->data.color.index;
+            bool is_color2 = (raw_idx >= 4);
+            uint8_t strip_idx = is_color2 ? (raw_idx - 4) : raw_idx;
+
+            strip = get_strip_by_index(strip_idx);
             if (strip == NULL) return ESP_ERR_INVALID_ARG;
-            strip->color1.r = cmd->data.color.r;
-            strip->color1.g = cmd->data.color.g;
-            strip->color1.b = cmd->data.color.b;
+
+            led_rgb_t *target = is_color2 ? &strip->color2 : &strip->color1;
+            target->r = cmd->data.color.r;
+            target->g = cmd->data.color.g;
+            target->b = cmd->data.color.b;
             return ESP_OK;
+        }
+
+        case CMD_SET_EQ_GAIN: {
+            uint8_t val = cmd->data.dsp_value.data;
+            stage_state_get()->eq_gain = val;
+            return ESP_OK;
+        }
+
+        case CMD_SET_EQ_DECAY: {
+            uint8_t val = cmd->data.dsp_value.data;
+            stage_state_get()->eq_peak_decay = val;
+            return ESP_OK;
+        }
+
+        case CMD_SET_VU_GAIN: {
+            uint8_t val = cmd->data.dsp_value.data;
+            stage_state_get()->vu_gain = val;
+            return ESP_OK;
+        }
+
+        case CMD_SET_VU_DECAY: {
+            uint8_t val = cmd->data.dsp_value.data;
+            stage_state_get()->vu_peak_decay = val;
+            return ESP_OK;
+        }
 
         default:
             return ESP_ERR_NOT_SUPPORTED;
