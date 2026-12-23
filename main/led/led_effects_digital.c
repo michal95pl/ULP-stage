@@ -88,7 +88,27 @@ static void render_rainbow(uint8_t *buf, uint16_t count, const led_effect_cfg_t 
     }
 }
 
-void led_effects_digital_render(uint8_t *out_grb_buf, uint16_t led_count, const led_effect_cfg_t *cfg, const float *audio_bands, uint16_t band_count, float phase)
+static void render_audio_vu(uint8_t *buf, uint16_t led_count, const led_effect_cfg_t *cfg, float vu_level)
+{
+    if (vu_level < 0.0f) vu_level = 0.0f;
+    if (vu_level > 1.0f) vu_level = 1.0f;
+
+    led_hsv_t bg_hsv = led_rgb_to_hsv(cfg->color1); // brak dźwięku (tło)
+    led_hsv_t fg_hsv = led_rgb_to_hsv(cfg->color2); // aktywny dźwięk (VU)
+
+    float lit_f = vu_level * (float)led_count;
+
+    for (uint16_t i = 0; i < led_count; i++) {
+        float t = lit_f - (float)i;
+        if (t < 0.0f) t = 0.0f;
+        if (t > 1.0f) t = 1.0f;
+
+        led_hsv_t cur = mix_hsv(bg_hsv, fg_hsv, t);
+        write_pixel_grb(buf, i, led_hsv_to_rgb(cur), cfg->brightness);
+    }
+}
+
+void led_effects_digital_render(uint8_t *out_grb_buf, uint16_t led_count, const led_effect_cfg_t *cfg, const float *audio_bands, uint16_t band_count, float vu_level, float phase)
 {
     if (!out_grb_buf || !cfg || led_count == 0) {
         return;
@@ -109,6 +129,10 @@ void led_effects_digital_render(uint8_t *out_grb_buf, uint16_t led_count, const 
     
     case LED_EFFECT_AUDIO_EQ:
         render_audio_eq(out_grb_buf, led_count, cfg, audio_bands, band_count);
+    break;
+
+    case LED_EFFECT_AUDIO_VU:
+        render_audio_vu(out_grb_buf, led_count, cfg, vu_level);
     break;
 
     default:

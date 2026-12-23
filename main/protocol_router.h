@@ -33,6 +33,8 @@ typedef enum {
     CMD_SET_DISPLAY_TEXT,
     CMD_READ_DISPLAY_FRAME,
     CMD_SYNC_MODE,
+    CMD_SET_DISPLAY_TEXT_COLOR,
+    CMD_SET_DISPLAY_COLOR,
 #endif
 } cmd_type_t;
 

@@ -16,6 +16,8 @@ esp_err_t espnow_manager_init(espnow_state_cb_t state_cb, espnow_data_cb_t data_
 
 esp_err_t espnow_manager_send(const uint8_t *frame, uint16_t frame_len);
 
+esp_err_t espnow_manager_send_fast(const uint8_t *frame, uint16_t frame_len);
+
 void espnow_manager_set_host(bool is_host);
 
 bool espnow_manager_is_connected(void);

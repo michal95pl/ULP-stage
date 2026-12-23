@@ -50,7 +50,7 @@ void on_espnow_data_received(const uint8_t buffer[], uint16_t length)
 #ifdef CONFIG_DEVICE_MOBILE
 static void on_audio_sync_received(const uint8_t *payload, size_t len)
 {
-   
+    led_mobile_task_update_audio(payload, len);
 }
 #endif
 
@@ -60,7 +60,6 @@ static void on_pcm1808_received(const int32_t *left, const int32_t *right, size_
     audio_dsp_process_samples(left, right, frames);
 }
 #endif
-
 
 void app_main(void)
 {

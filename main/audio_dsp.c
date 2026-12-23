@@ -5,6 +5,7 @@
 #include "esp_dsp.h"
 #include "gui_manager.h"
 #include "stage_state.h"
+#include "espnow_manager.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/portmacro.h"
@@ -21,7 +22,10 @@
 #define EQ_DECAY_MIN   0.80f
 #define EQ_DECAY_MAX   0.99f
 
-static const char *TAG = "AUDIO_DSP";
+#define VU_GAIN_DB_MIN 1.0f
+#define VU_GAIN_DB_MAX 40.0f
+#define VU_DECAY_MIN   0.80f
+#define VU_DECAY_MAX   0.99f
 
 static float s_aa_coef[2][5], s_aa_w[2][2];
 static float s_bp_coef[AUDIO_DSP_BASS_BANDS][5], s_bp_w[AUDIO_DSP_BASS_BANDS][2][2];
@@ -30,6 +34,9 @@ static float s_peaks[AUDIO_DSP_BASS_BANDS];
 static float s_bass_bands[AUDIO_DSP_BASS_BANDS];
 
 static portMUX_TYPE s_dsp_mux = portMUX_INITIALIZER_UNLOCKED;
+
+static float s_vu_peaks[2];
+static float s_vu_levels[2];
 
 static inline float map_percent(float raw, float min_val, float max_val)
 {
@@ -73,11 +80,11 @@ static float cascade_bpf_q(float f0, float bw, int stages)
 void audio_dsp_init(void)
 {
     const float bands[AUDIO_DSP_BASS_BANDS][2] = {
-        {  24.0f,  38.0f },
-        {  40.0f,  56.0f },
-        {  58.0f,  76.0f },
-        {  78.0f,  98.0f },
-        { 100.0f, 120.0f },
+        {  24.0f,  48.0f },
+        {  48.0f,  72.0f },
+        {  72.0f,  98.0f },
+        {  98.0f,  124.0f },
+        { 124.0f, 150.0f },
     };
 
     const float aa_f = 2400.0f / 48000.0f;
@@ -95,6 +102,9 @@ void audio_dsp_init(void)
     memset(s_aa_w, 0, sizeof(s_aa_w));
     memset(s_bp_w, 0, sizeof(s_bp_w));
     memset(s_peaks, 0, sizeof(s_peaks));
+
+    memset(s_vu_peaks, 0, sizeof(s_vu_peaks));
+    memset(s_vu_levels, 0, sizeof(s_vu_levels));
 }
 
 static void calc_bass_bands(const int32_t *left, const int32_t *right, size_t frames)
@@ -142,9 +152,71 @@ static void calc_bass_bands(const int32_t *left, const int32_t *right, size_t fr
     portENTER_CRITICAL(&s_dsp_mux);
     memcpy(s_bass_bands, s_peaks, sizeof(s_bass_bands));
     portEXIT_CRITICAL(&s_dsp_mux);
+}
 
-    static TickType_t s_last_log_tick = 0;
-    TickType_t now = xTaskGetTickCount();
+static void calc_vu_meter(float rms_l_db, float rms_r_db)
+{
+    const stage_state_t *st = stage_state_get();
+    float vu_gain_db = map_percent(st->vu_gain, VU_GAIN_DB_MIN, VU_GAIN_DB_MAX);
+    float vu_decay = map_percent(st->vu_peak_decay, VU_DECAY_MIN, VU_DECAY_MAX);
+
+    const float db_in[2] = { rms_l_db, rms_r_db };
+
+    for (int ch = 0; ch < 2; ch++) {
+        float v = 0.0f;
+        if (db_in[ch] > DB_MIN) {
+            v = (db_in[ch] + vu_gain_db - DB_MIN) / (DB_MAX - DB_MIN);
+            if (v > 1.0f) v = 1.0f;
+            if (v < 0.0f) v = 0.0f;
+        }
+
+        float prev = s_vu_peaks[ch] * vu_decay;
+        s_vu_peaks[ch] = (v > prev) ? v : prev;
+    }
+
+    portENTER_CRITICAL(&s_dsp_mux);
+    s_vu_levels[0] = s_vu_peaks[0];
+    s_vu_levels[1] = s_vu_peaks[1];
+    portEXIT_CRITICAL(&s_dsp_mux);
+}
+
+static inline uint8_t norm_to_u8(float v)
+{
+    if (v <= 0.0f) return 0;
+    if (v >= 1.0f) return 255;
+    return (uint8_t)(v * 255.0f + 0.5f);
+}
+
+static void send_audio_sync(void)
+{
+    static uint8_t s_div = 0;
+
+    // 3 * 10.67 ms = 32 ms (~31.25 Hz)
+    if (++s_div < 3) {
+        return;
+    }
+    s_div = 0;
+
+    const stage_state_t *st = stage_state_get();
+    if (!st->synch || !espnow_manager_is_connected()) {
+        return;
+    }
+
+    uint8_t frame[6 + 7];
+    frame[0] = 'S';
+    frame[1] = 'A';
+    frame[2] = 'D';
+    frame[3] = 0x00;
+    frame[4] = 0x00;
+    frame[5] = 7;
+
+    for (int b = 0; b < AUDIO_DSP_BASS_BANDS; b++) {
+        frame[6 + b] = norm_to_u8(s_peaks[b]);
+    }
+    frame[11] = norm_to_u8(s_vu_peaks[0]);
+    frame[12] = norm_to_u8(s_vu_peaks[1]);
+
+    espnow_manager_send_fast(frame, sizeof(frame));
 }
 
 void audio_dsp_process_samples(const int32_t *left, const int32_t *right, size_t frames)
@@ -153,7 +225,9 @@ void audio_dsp_process_samples(const int32_t *left, const int32_t *right, size_t
     float rms_r = calc_rms_db(right, frames);
 
     gui_update_dbu(rms_l, rms_r);
+    calc_vu_meter(rms_l, rms_r);
     calc_bass_bands(left, right, frames);
+    send_audio_sync();
 }
 
 void get_bass_bands(float out[])
@@ -162,5 +236,13 @@ void get_bass_bands(float out[])
 
     portENTER_CRITICAL(&s_dsp_mux);
     memcpy(out, s_bass_bands, sizeof(s_bass_bands));
+    portEXIT_CRITICAL(&s_dsp_mux);
+}
+
+void get_vu_levels(float *left, float *right)
+{
+    portENTER_CRITICAL(&s_dsp_mux);
+    *left  = s_vu_levels[0];
+    *right = s_vu_levels[1];
     portEXIT_CRITICAL(&s_dsp_mux);
 }

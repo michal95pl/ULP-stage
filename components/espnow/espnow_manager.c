@@ -13,7 +13,7 @@
 #define ESPNOW_MAX_PAYLOAD      250
 
 #define ALIVE_INTERVAL_MS       3000
-#define ALIVE_TIMEOUT_MS        10000
+#define ALIVE_TIMEOUT_MS        5000
 #define MAX_TX_FAILS            3
 
 #define ESPNOW_HEADER_SIZE      6
@@ -22,9 +22,9 @@
 #define ESPNOW_MAX_FRAME_SIZE   (ESPNOW_HEADER_SIZE + (ESPNOW_MAX_CHUNKS * ESPNOW_MAX_CHUNK_DATA)) // 3666 B
 
 #ifdef CONFIG_DEVICE_STAGE
-    static const uint8_t s_target_mac[ESP_NOW_ETH_ALEN] = {0x48, 0x27, 0xE2, 0xD3, 0xEA, 0xF1};
+    static const uint8_t s_target_mac[ESP_NOW_ETH_ALEN] = {0xCC, 0x68, 0xC7, 0x81, 0x2A, 0x35};
 #elif defined(CONFIG_DEVICE_MOBILE)
-    static const uint8_t s_target_mac[ESP_NOW_ETH_ALEN] = {0xDC, 0xDA, 0x0C, 0x14, 0xCB, 0x71};
+    static const uint8_t s_target_mac[ESP_NOW_ETH_ALEN] = {0xCC, 0x68, 0xC7, 0x81, 0x2B, 0x21};
 #endif
 
 static const uint8_t s_alive_frame[6] = {'A', 'L', 'V', 0x00, 0x00, 0x00};
@@ -196,7 +196,6 @@ static void espnow_task(void *pvParameters)
             }
             s_is_host = evt.data.new_is_host;
             tx_fail_count = 0;
-            set_state(ESPNOW_DISCONNECTED);
             last_rx_tick = now;
 
             if (s_is_host) {
@@ -341,10 +340,21 @@ esp_err_t espnow_manager_send(const uint8_t *frame, uint16_t frame_len)
         offset += chunk_data_len;
 
         if (i + 1 < total_chunks) {
-            vTaskDelay(pdMS_TO_TICKS(5));
+            vTaskDelay(pdMS_TO_TICKS(3));
         }
     }
 
+    xSemaphoreGive(s_tx_mutex);
+    return err;
+}
+
+esp_err_t espnow_manager_send_fast(const uint8_t *frame, uint16_t frame_len)
+{
+    if (xSemaphoreTake(s_tx_mutex, 0) != pdTRUE) {
+        return ESP_ERR_TIMEOUT;
+    }
+
+    esp_err_t err = esp_now_send(s_target_mac, frame, frame_len);
     xSemaphoreGive(s_tx_mutex);
     return err;
 }

@@ -138,7 +138,6 @@ esp_err_t protocol_router_parse_frame(const uint8_t *frame, size_t len, received
             out_cmd->data.display_text.text[text_len] = '\0';
             return ESP_OK;
         }
-
         case CMD_CODE('R', 'D', 'F'):
             if (payload_len != 1) return ESP_ERR_INVALID_SIZE;
             out_cmd->type = CMD_READ_DISPLAY_FRAME;
@@ -149,6 +148,24 @@ esp_err_t protocol_router_parse_frame(const uint8_t *frame, size_t len, received
             if (payload_len != 1) return ESP_ERR_INVALID_SIZE;
             out_cmd->type = CMD_SYNC_MODE;
             out_cmd->data.sync_mode.active = (payload[0] != 0);
+            return ESP_OK;
+
+        case CMD_CODE('W', 'D', 'C'):
+            if (payload_len != 4) return ESP_ERR_INVALID_SIZE;
+            out_cmd->type = CMD_SET_DISPLAY_COLOR;
+            out_cmd->data.color.index = payload[0];
+            out_cmd->data.color.r = payload[1];
+            out_cmd->data.color.g = payload[2];
+            out_cmd->data.color.b = payload[3];
+            return ESP_OK;
+
+        case CMD_CODE('W', 'D', 'X'):
+            if (payload_len != 4) return ESP_ERR_INVALID_SIZE;
+            out_cmd->type = CMD_SET_DISPLAY_TEXT_COLOR;
+            out_cmd->data.color.index = payload[0];
+            out_cmd->data.color.r = payload[1];
+            out_cmd->data.color.g = payload[2];
+            out_cmd->data.color.b = payload[3];
             return ESP_OK;
         #endif
 
@@ -179,7 +196,8 @@ static esp_err_t route_local_frame(uint8_t *frame, size_t len, uint16_t payload_
 {
 #ifdef CONFIG_DEVICE_MOBILE
     if (frame[0] == 'W' && frame[1] == 'D' && frame[2] == 'F') {
-        return ESP_OK;
+        const uint8_t *payload = &frame[HEADER_SIZE];
+        return mobile_state_set_display_frames(&payload[1], payload_len - 1);
     }
 #endif
 

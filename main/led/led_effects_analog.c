@@ -5,6 +5,7 @@
 #include <string.h>
 
 #define ANALOG_EQ_SMOOTH_ALPHA 0.32f
+#define ANALOG_VU_SMOOTH_ALPHA 0.40f
 #define STARTUP_FILL_RATIO 0.70f
 
 static inline void write_rgb(uint8_t out_rgb[3], led_rgb_t c, uint8_t brightness)
@@ -84,7 +85,28 @@ static void render_audio_eq(uint8_t out_rgb[3], const led_effect_cfg_t *cfg, led
     write_rgb(out_rgb, led_hsv_to_rgb(mixed), cfg->brightness);
 }
 
-void led_effects_analog_render(uint8_t out_rgb[3], const led_effect_cfg_t *cfg, led_analog_state_t *state, const float *audio_bands, uint16_t band_count, float phase)
+static void render_audio_vu(uint8_t out_rgb[3], const led_effect_cfg_t *cfg, led_analog_state_t *state, float vu_level)
+{
+    if (vu_level < 0.0f) vu_level = 0.0f;
+    if (vu_level > 1.0f) vu_level = 1.0f;
+
+    led_hsv_t bg_hsv = led_rgb_to_hsv(cfg->color1);
+    led_hsv_t fg_hsv = led_rgb_to_hsv(cfg->color2);
+
+    if (state != NULL) {
+        state->audio_smooth += (vu_level - state->audio_smooth) * ANALOG_VU_SMOOTH_ALPHA;
+        vu_level = state->audio_smooth;
+    }
+
+    if (vu_level < 0.0f) vu_level = 0.0f;
+    if (vu_level > 1.0f) vu_level = 1.0f;
+
+    float t = powf(vu_level, 1.8f);
+    led_hsv_t mixed = mix_hsv(bg_hsv, fg_hsv, t);
+    write_rgb(out_rgb, led_hsv_to_rgb(mixed), cfg->brightness);
+}
+
+void led_effects_analog_render(uint8_t out_rgb[3], const led_effect_cfg_t *cfg, led_analog_state_t *state, const float *audio_bands, uint16_t band_count, float vu_level, float phase)
 {
     switch ((led_analog_effect_t)cfg->effect) {
     case LED_ANALOG_EFFECT_SOLID:
@@ -98,6 +120,10 @@ void led_effects_analog_render(uint8_t out_rgb[3], const led_effect_cfg_t *cfg, 
     case LED_ANALOG_EFFECT_AUDIO_EQ:
         render_audio_eq(out_rgb, cfg, state, audio_bands, band_count);
         break;
+
+    case LED_ANALOG_EFFECT_AUDIO_VU:
+        render_audio_vu(out_rgb, cfg, state, vu_level);
+    break;
 
     default:
         memset(out_rgb, 0, 3);

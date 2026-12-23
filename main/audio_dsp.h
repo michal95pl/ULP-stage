@@ -39,4 +39,6 @@ void audio_dsp_set_bass_peak_decay(float decay);
 
 void get_bass_bands(float out[]);
 
+void get_vu_levels(float *left, float *right);
+
 void audio_dsp_init(void);

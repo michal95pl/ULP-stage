@@ -8,6 +8,7 @@
 
 #include "gui_manager.h"
 
+#define ESPNOW_MAX_FRAME_SIZE 3666
 
 static const char *TAG = "APP_TUNNEL";
 
@@ -69,11 +70,11 @@ esp_err_t app_tunnel_send_response(const char cmd[3], const uint8_t *payload, ui
         }
 
         size_t total_len = 6 + payload_len;
-        if (total_len > 1024) {
+        if (total_len > ESPNOW_MAX_FRAME_SIZE) {
             return ESP_ERR_INVALID_SIZE;
         }
 
-        static uint8_t s_tx_buf[1024];
+        static uint8_t s_tx_buf[ESPNOW_MAX_FRAME_SIZE];
         char prefix = cmd[0];
         if (prefix == 'W') {
             prefix = 'F';

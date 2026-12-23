@@ -26,6 +26,7 @@ typedef enum {
     LED_ANALOG_EFFECT_SOLID = 0,
     LED_ANALOG_EFFECT_RAINBOW,
     LED_ANALOG_EFFECT_AUDIO_EQ,
+    LED_ANALOG_EFFECT_AUDIO_VU,
 } led_analog_effect_t;
 
 typedef struct {

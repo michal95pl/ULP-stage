@@ -7,6 +7,8 @@ static mobile_state_t s_state = {
     .display_data = {
         .display_text = "",
         .text_color = { .r = 255, .g = 255, .b = 255 },
+        .eq_color = { .r = 255, .g = 0, .b = 0 },
+        .text_speed = 50,
         .display_brightness = 20,
         .display_effect = MOBILE_DISPLAY_EFFECT_MATRIX,
     },
@@ -53,7 +55,17 @@ static cJSON *encode_display_data(const mobile_display_data_t *display)
     }
     cJSON_AddItemToObject(obj, "textColor", text_color);
 
+    cJSON_AddNumberToObject(obj, "textspeed", display->text_speed);
+
+    cJSON *eq_color = encode_rgb(&display->eq_color);
+    if (eq_color == NULL) {
+        cJSON_Delete(obj);
+        return NULL;
+    }
+    cJSON_AddItemToObject(obj, "eqColor", eq_color);
+    
     cJSON_AddNumberToObject(obj, "displayBrightness", display->display_brightness);
+
     cJSON_AddNumberToObject(obj, "displayEffect", display->display_effect);
     return obj;
 }
@@ -112,4 +124,26 @@ size_t mobile_state_encode_json(char *out_buf, size_t buf_size)
     cJSON_Delete(root);
 
     return ok ? strlen(out_buf) : -1;
+}
+
+static uint8_t s_display_frames[MOBILE_DISPLAY_MAX_FRAME_BYTES];
+static size_t  s_display_frames_len = 0;
+
+esp_err_t mobile_state_set_display_frames(const uint8_t *data, size_t len)
+{
+    if (data == NULL || len < 3 || len > sizeof(s_display_frames)) {
+        return ESP_ERR_INVALID_SIZE;
+    }
+    memcpy(s_display_frames, data, len);
+    s_display_frames_len = len;
+    return ESP_OK;
+}
+
+size_t mobile_state_get_display_frames(uint8_t *out_buf, size_t max_len)
+{
+    if (out_buf == NULL || s_display_frames_len == 0 || max_len < s_display_frames_len) {
+        return 0;
+    }
+    memcpy(out_buf, s_display_frames, s_display_frames_len);
+    return s_display_frames_len;
 }

@@ -73,7 +73,7 @@ static bool IRAM_ATTR rmt_tx_done_cb(rmt_channel_handle_t tx_chan, const rmt_tx_
     return false;
 }
 
-esp_err_t ws2812_init(ws2812_strip_t *strip, gpio_num_t gpio_num)
+esp_err_t ws2812_init(ws2812_strip_t *strip, gpio_num_t gpio_num, bool use_dma)
 {
     if (!strip) return ESP_ERR_INVALID_ARG;
     memset(strip, 0, sizeof(ws2812_strip_t));
@@ -81,9 +81,10 @@ esp_err_t ws2812_init(ws2812_strip_t *strip, gpio_num_t gpio_num)
     rmt_tx_channel_config_t tx_chan_config = {
         .clk_src = RMT_CLK_SRC_DEFAULT,
         .gpio_num = gpio_num,
-        .mem_block_symbols = 96,
+        .mem_block_symbols = use_dma ? 512 : 48,
         .resolution_hz = RMT_RESOLUTION_HZ,
         .trans_queue_depth = 1,
+        .flags.with_dma = use_dma,
     };
     CHECK_ERR(rmt_new_tx_channel(&tx_chan_config, &strip->channel));
 

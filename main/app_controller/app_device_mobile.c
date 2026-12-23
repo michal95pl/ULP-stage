@@ -2,11 +2,8 @@
 #include "app_device_handler.h"
 #include "app_tunnel.h"
 #include "mobile_state.h"
-#include "esp_log.h"
 #include <string.h>
 #include "gui_manager.h"
-
-static const char *TAG = "APP_MOBILE";
 
 #define STATUS_JSON_BUF_LEN           1024
 #define MOBILE_IDX_STRIP              0
@@ -17,8 +14,14 @@ static char s_status_json_buf[STATUS_JSON_BUF_LEN];
 
 static esp_err_t handle_read_display_frame(uint8_t display_id)
 {
-    // todo
-    return ESP_OK;
+    static uint8_t tx_buf[1 + MOBILE_DISPLAY_MAX_FRAME_BYTES];
+    tx_buf[0] = display_id;
+
+    size_t frame_len = mobile_state_get_display_frames(&tx_buf[1], MOBILE_DISPLAY_MAX_FRAME_BYTES);
+    if (frame_len == 0) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    return app_tunnel_send_response("WDF", tx_buf, (uint16_t)(1 + frame_len));
 }
 
 const char *app_device_get_who_payload(void)
@@ -54,6 +57,9 @@ esp_err_t app_device_handle_cmd(const received_cmd_t *cmd)
             if (cmd->data.speed.index == MOBILE_IDX_STRIP) {
                 st->strip_data.speed_effect = cmd->data.speed.value;
                 return ESP_OK;
+            } else if (cmd->data.speed.index == MOBILE_IDX_DISPLAY) {
+                st->display_data.text_speed = cmd->data.speed.value;
+                return ESP_OK;
             }
             return ESP_ERR_INVALID_ARG;
 
@@ -73,11 +79,6 @@ esp_err_t app_device_handle_cmd(const received_cmd_t *cmd)
                 st->strip_data.color1.g = cmd->data.color.g;
                 st->strip_data.color1.b = cmd->data.color.b;
                 return ESP_OK;
-            } else if (cmd->data.color.index == MOBILE_IDX_DISPLAY) {
-                st->display_data.text_color.r = cmd->data.color.r;
-                st->display_data.text_color.g = cmd->data.color.g;
-                st->display_data.text_color.b = cmd->data.color.b;
-                return ESP_OK;
             } else if (cmd->data.color.index == MOBILE_IDX_STRIP_SECOND_COLOR) {
                 st->strip_data.color2.r = cmd->data.color.r;
                 st->strip_data.color2.g = cmd->data.color.g;
@@ -87,20 +88,32 @@ esp_err_t app_device_handle_cmd(const received_cmd_t *cmd)
             return ESP_ERR_INVALID_ARG;
 
         case CMD_SET_DISPLAY_TEXT:
-            strncpy(st->display_data.display_text,
-                    cmd->data.display_text.text,
-                    MOBILE_DISPLAY_TEXT_MAX_LEN - 1);
+            strncpy(st->display_data.display_text, cmd->data.display_text.text, MOBILE_DISPLAY_TEXT_MAX_LEN - 1);
             st->display_data.display_text[MOBILE_DISPLAY_TEXT_MAX_LEN - 1] = '\0';
+            return ESP_OK;
+
+        case CMD_SET_DISPLAY_COLOR:
+            st->display_data.eq_color.r = cmd->data.color.r;
+            st->display_data.eq_color.g = cmd->data.color.g;
+            st->display_data.eq_color.b = cmd->data.color.b;
+            return ESP_OK;
+
+        case CMD_SET_DISPLAY_TEXT_COLOR:
+            st->display_data.text_color.r = cmd->data.color.r;
+            st->display_data.text_color.g = cmd->data.color.g;
+            st->display_data.text_color.b = cmd->data.color.b;
             return ESP_OK;
 
         case CMD_READ_DISPLAY_FRAME:
             return handle_read_display_frame(cmd->data.read_display_frame.display_id);
 
         case CMD_SYNC_MODE:
+        {
             bool active = cmd->data.sync_mode.active;
             st->synch = active;
             gui_set_sync_active(active);
             return ESP_OK;
+        }
 
         default:
             return ESP_ERR_NOT_SUPPORTED;
@@ -111,6 +124,7 @@ void app_device_on_espnow_state(espnow_state_t state)
 {
     if (state != ESPNOW_CONNECTED) {
         mobile_state_get()->synch = false;
+        gui_set_sync_active(false);
     }
 }
 

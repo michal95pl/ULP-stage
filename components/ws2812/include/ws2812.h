@@ -27,7 +27,7 @@ typedef struct {
  * @param[out] strip    Pointer to the WS2812B strip handle structure.
  * @param[in]  gpio_num GPIO pin number connected to the LED strip data line (DIN).
  */
-esp_err_t ws2812_init(ws2812_strip_t *strip, gpio_num_t gpio_num);
+esp_err_t ws2812_init(ws2812_strip_t *strip, gpio_num_t gpio_num, bool use_dma);
 
 /**
  * @brief Checks whether an asynchronous RMT transmission is currently in progress.

@@ -86,7 +86,10 @@ static void run_startup_animation(TickType_t *last_wake_time, uint32_t *last_ms)
 static void render_active_effects(const stage_state_t *state, uint32_t dt_ms)
 {
     static float bass_bands[5];
+    float vu_levels[2] = {0.0f, 0.0f};
+
     get_bass_bands(bass_bands);
+    get_vu_levels(&vu_levels[0], &vu_levels[1]);
 
     for (int i = 0; i < STAGE_DIGITAL_STRIP_COUNT; i++) {
         const led_effect_cfg_t *cfg = &state->addressable_strips[i];
@@ -96,7 +99,7 @@ static void render_active_effects(const stage_state_t *state, uint32_t dt_ms)
         uint8_t buf_idx = s_render_buf_idx[i];
         uint8_t *target_buf = s_pixel_buf[i][buf_idx];
 
-        led_effects_digital_render(target_buf, STAGE_LEDS_PER_STRIP, cfg, bass_bands, 5, s_digital_phase[i]);
+        led_effects_digital_render(target_buf, STAGE_LEDS_PER_STRIP, cfg, bass_bands, 5, vu_levels[1], s_digital_phase[i]);
 
         if (!ws2812_is_busy(&s_digital_strips[i])) {
             if (ws2812_send_async(&s_digital_strips[i], target_buf, STAGE_LEDS_PER_STRIP * 3) == ESP_OK) {
@@ -112,7 +115,7 @@ static void render_active_effects(const stage_state_t *state, uint32_t dt_ms)
         s_analog_phase[i] = led_step_phase(s_analog_phase[i], dt_ms, cfg->speed_effect);
 
         uint8_t rgb[3];
-        led_effects_analog_render(rgb, cfg, &s_analog_state[i], bass_bands, 5, s_analog_phase[i]);
+        led_effects_analog_render(rgb, cfg, &s_analog_state[i], bass_bands, 5, vu_levels[1], s_analog_phase[i]);
 
         if (!analog_led_is_busy(&s_analog_strips[i])) {
             analog_led_send_async(&s_analog_strips[i], rgb[0], rgb[1], rgb[2]);
@@ -150,7 +153,7 @@ esp_err_t led_stage_task_start(void)
     };
 
     for (int i = 0; i < STAGE_DIGITAL_STRIP_COUNT; i++) {
-        CHECK_ERR(ws2812_init(&s_digital_strips[i], gpios[i]));
+        CHECK_ERR(ws2812_init(&s_digital_strips[i], gpios[i], false));
     }
 
     const uart_port_t analog_uarts[STAGE_ANALOG_STRIP_COUNT] = {
