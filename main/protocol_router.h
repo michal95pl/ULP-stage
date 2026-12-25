@@ -35,6 +35,9 @@ typedef enum {
     CMD_SYNC_MODE,
     CMD_SET_DISPLAY_TEXT_COLOR,
     CMD_SET_DISPLAY_COLOR,
+    CMD_SET_BIND,
+    CMD_SET_BIND_COLOR,
+    CMD_SET_BIND_ENABLE,
 #endif
 } cmd_type_t;
 
@@ -62,7 +65,8 @@ typedef struct {
         struct {
             uint8_t display_id;
         } read_display_frame;
-        struct { bool active; } sync_mode;
+        struct { bool active; } flag;
+        struct { uint8_t index; uint8_t effect_id; } bind;
     #endif
     } data;
 } received_cmd_t;

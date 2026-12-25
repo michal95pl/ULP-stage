@@ -18,7 +18,7 @@ static inline uint16_t xy_to_index(uint8_t x, uint8_t y)
 
 static inline void write_pixel_grb(uint8_t *buf, uint16_t idx, led_rgb_t c, uint8_t brightness)
 {
-    uint8_t b = brightness >> 3;
+    uint8_t b = brightness >> 4;
     size_t offset = (size_t)idx * 3U;
     buf[offset + 0] = led_scale_brightness(c.g, b);
     buf[offset + 1] = led_scale_brightness(c.r, b);

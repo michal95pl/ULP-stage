@@ -2,15 +2,12 @@
 
 #include <string.h>
 #include <arpa/inet.h>
-#include "esp_log.h"
 #include "freertos/task.h"
 #include "app_utils.h"
 
 #include "gui_manager.h"
 
 #define ESPNOW_MAX_FRAME_SIZE 3666
-
-static const char *TAG = "APP_TUNNEL";
 
 typedef enum {
     TUNNEL_CLOSED,
@@ -43,7 +40,6 @@ static void set_tunnel_state(tunnel_fsm_t new_state)
 
 static void fail_tunnel(const char *err_msg)
 {
-    ESP_LOGE(TAG, "Tunnel failed/closed: %s", err_msg ? err_msg : "unknown");
     set_tunnel_state(TUNNEL_CLOSED);
 
     if (err_msg != NULL) {
@@ -57,7 +53,6 @@ static esp_err_t complete_tunnel_open(void)
 {
     CHECK_ERR(send_espnow_stm(true));
     set_tunnel_state(TUNNEL_PROXYING);
-    ESP_LOGI(TAG, "Tunnel OPENED (state -> TUNNEL_PROXYING)");
     uint8_t resp = 0x01;
     return wifi_tcp_send("WCS", &resp, sizeof(resp));
 }
@@ -101,9 +96,7 @@ esp_err_t app_tunnel_send_response(const char cmd[3], const uint8_t *payload, ui
 
 esp_err_t app_tunnel_create(void)
 {
-    ESP_LOGI(TAG, "CMD: Tunnel create requested");
     if (s_tunnel_state == TUNNEL_PROXYING) {
-        ESP_LOGI(TAG, "Tunnel already open");
         uint8_t resp = 0x01;
         return wifi_tcp_send("WCS", &resp, sizeof(resp));
     }
@@ -112,7 +105,6 @@ esp_err_t app_tunnel_create(void)
         return complete_tunnel_open();
     }
 
-    ESP_LOGI(TAG, "Waiting for ESP-NOW peer to open tunnel...");
     set_tunnel_state(TUNNEL_CONNECTING);
     s_connect_start = xTaskGetTickCount();
     return ESP_OK;
@@ -120,7 +112,6 @@ esp_err_t app_tunnel_create(void)
 
 esp_err_t app_tunnel_close(void)
 {
-    ESP_LOGI(TAG, "CMD: Tunnel close requested");
     if (s_tunnel_state == TUNNEL_PROXYING && espnow_manager_is_connected()) {
         send_espnow_stm(false);
     }
@@ -155,7 +146,6 @@ void app_tunnel_on_espnow_state(espnow_state_t state)
 void app_tunnel_on_wifi_disconnected(void)
 {
     if (s_tunnel_state == TUNNEL_PROXYING || s_tunnel_state == TUNNEL_CONNECTING) {
-        ESP_LOGW(TAG, "Closing active/pending tunnel due to TCP disconnect");
         if (s_tunnel_state == TUNNEL_PROXYING && espnow_manager_is_connected()) {
             send_espnow_stm(false);
         }
@@ -167,7 +157,6 @@ void app_tunnel_check_timeout(TickType_t now)
 {
     if (s_tunnel_state == TUNNEL_CONNECTING &&
         (now - s_connect_start) >= pdMS_TO_TICKS(APP_ESPNOW_CONNECT_TIMEOUT_MS)) {
-        ESP_LOGW(TAG, "Tunnel connect timeout (%d ms)", APP_ESPNOW_CONNECT_TIMEOUT_MS);
         fail_tunnel("Peer unreachable");
     }
 }

@@ -2,11 +2,8 @@
 #include "app_tunnel.h"
 #include "stage_state.h"
 #include "wifi_manager.h"
-#include "esp_log.h"
 #include "freertos/task.h"
 #include "gui_manager.h"
-
-static const char *TAG = "APP_STAGE";
 
 #define STATUS_JSON_BUF_LEN 1024
 
@@ -47,24 +44,21 @@ static esp_err_t apply_sync_state(bool active)
     }
     s_sync_state = active ? SYNC_ACTIVE : SYNC_DISACTIVE;
     gui_set_sync_active(active);
-    ESP_LOGI(TAG, "Sync state -> %s", active ? "ACTIVE" : "DISACTIVE");
 
     if (espnow_manager_is_connected()) {
         send_espnow_ssy(active);
     }
 
     uint8_t resp = active ? 0x01 : 0x00;
-    return wifi_tcp_send("WSS", &resp, sizeof(resp));
+    return app_tunnel_send_response("WSS", &resp, sizeof(resp));
 }
 
 static esp_err_t handle_set_sync(bool enable)
 {
-    ESP_LOGI(TAG, "CMD: Set sync = %d", enable);
     if (enable) {
         if (s_sync_state == SYNC_ACTIVE || espnow_manager_is_connected()) {
             return apply_sync_state(true);
         }
-        ESP_LOGI(TAG, "Waiting for ESP-NOW peer to start sync...");
         s_sync_state = SYNC_CONNECTING;
         s_sync_connect_start = xTaskGetTickCount();
         return ESP_OK;
@@ -173,7 +167,6 @@ void app_device_on_espnow_state(espnow_state_t state)
 void app_device_check_timeout(TickType_t now)
 {
     if (s_sync_state == SYNC_CONNECTING && (now - s_sync_connect_start) >= pdMS_TO_TICKS(APP_ESPNOW_CONNECT_TIMEOUT_MS)) {
-        ESP_LOGW(TAG, "Sync connect timeout (%d ms)", APP_ESPNOW_CONNECT_TIMEOUT_MS);
         apply_sync_state(false);
     }
 }

@@ -1,10 +1,13 @@
 #pragma once
 
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
+#include <stdatomic.h>
 #include "driver/rmt_tx.h"
+#include "driver/spi_master.h"
 #include "driver/gpio.h"
 #include "esp_err.h"
-#include <stdatomic.h>
 
 typedef struct {
     rmt_encoder_t base;
@@ -14,41 +17,31 @@ typedef struct {
     rmt_symbol_word_t reset_code;
 } rmt_led_strip_encoder_t;
 
+typedef enum {
+    WS2812_BACKEND_RMT = 0,
+    WS2812_BACKEND_SPI,
+} ws2812_backend_t;
+
 typedef struct {
-    rmt_channel_handle_t channel;
-    rmt_led_strip_encoder_t encoder;
+    ws2812_backend_t backend;
     atomic_bool tx_busy;
+    union {
+        struct {
+            rmt_channel_handle_t channel;
+            rmt_led_strip_encoder_t encoder;
+        } rmt;
+        struct {
+            spi_device_handle_t dev;
+            spi_transaction_t trans;
+            uint8_t *dma_buf;
+            size_t max_led_count;
+            bool trans_queued;
+        } spi;
+    };
 } ws2812_strip_t;
 
+esp_err_t ws2812_init_rmt(ws2812_strip_t *strip, gpio_num_t gpio_num, size_t mem_block_symbols, bool use_dma);
+esp_err_t ws2812_init_spi(ws2812_strip_t *strip, spi_host_device_t host, gpio_num_t gpio_num, size_t max_led_count);
 
-/**
- * @brief Initializes the WS2812B LED strip driver using the RMT peripheral.
- *
- * @param[out] strip    Pointer to the WS2812B strip handle structure.
- * @param[in]  gpio_num GPIO pin number connected to the LED strip data line (DIN).
- */
-esp_err_t ws2812_init(ws2812_strip_t *strip, gpio_num_t gpio_num, bool use_dma);
-
-/**
- * @brief Checks whether an asynchronous RMT transmission is currently in progress.
- *
- * @param[in] strip Pointer to the WS2812B strip handle structure.
- * @return
- *      - true if the RMT channel is currently transmitting data
- *      - false if the channel is idle and ready for a new frame
- */
 bool ws2812_is_busy(ws2812_strip_t *strip);
-
-/**
- * @brief Starts an asynchronous (non-blocking) pixel data transmission to the LED strip.
- *
- * @param[in,out] strip      Pointer to the WS2812B strip handle structure.
- * @param[in]     pixel_data Pointer to the color buffer in GRB byte order (3 bytes per LED).
- * @param[in]     data_size  Size of the @p pixel_data buffer in bytes.
- * @return
- *      - ESP_OK if transmission was started successfully
- *      - ESP_ERR_INVALID_ARG if @p strip or @p pixel_data is NULL
- *      - ESP_ERR_INVALID_STATE if a previous transmission is still in progress
- *      - Other esp_err_t codes from rmt_transmit()
- */
 esp_err_t ws2812_send_async(ws2812_strip_t *strip, const uint8_t *pixel_data, size_t data_size);

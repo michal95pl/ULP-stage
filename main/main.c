@@ -11,7 +11,6 @@
 #include "protocol_router.h"
 #include "app_controller.h"
 #include "espnow_manager.h"
-#include "esp_log.h"
 #include "esp_wifi.h"
 #include "oled_display.h"
 #include "gui_manager.h"
@@ -112,10 +111,10 @@ void app_main(void)
 
     ESP_ERROR_CHECK(wifi_init(on_wifi_state_changed, on_tcp_data_received));
 
-    uint8_t ap_mac[6];
-    ESP_ERROR_CHECK(esp_wifi_get_mac(WIFI_IF_AP, ap_mac));
-    ESP_LOGI("MAIN", "SoftAP MAC: %02X:%02X:%02X:%02X:%02X:%02X",
-             ap_mac[0], ap_mac[1], ap_mac[2], ap_mac[3], ap_mac[4], ap_mac[5]);
+    // uint8_t ap_mac[6];
+    // ESP_ERROR_CHECK(esp_wifi_get_mac(WIFI_IF_AP, ap_mac));
+    // ESP_LOGI("MAIN", "SoftAP MAC: %02X:%02X:%02X:%02X:%02X:%02X",
+    //          ap_mac[0], ap_mac[1], ap_mac[2], ap_mac[3], ap_mac[4], ap_mac[5]);
 
     ESP_ERROR_CHECK(espnow_manager_init(on_espnow_state, on_espnow_data_received));
 

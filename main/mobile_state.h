@@ -15,6 +15,12 @@ typedef enum {
     MOBILE_DISPLAY_EFFECT_AUDIO_EQ,
 } mobile_display_effect_t;
 
+typedef enum {
+    MOBILE_BINDS_FLASH = 0,
+    MOBILE_BINDS_EQ,
+    MOBILE_BINDS_RAINBOW
+} mobile_binds_t;
+
 typedef struct {
     char display_text[MOBILE_DISPLAY_TEXT_MAX_LEN];
     led_rgb_t text_color;
@@ -26,6 +32,9 @@ typedef struct {
 
 typedef struct {
     bool synch;
+    bool binds_enabled;
+    mobile_binds_t binds[3];
+    led_rgb_t bind_colors[3];
     mobile_display_data_t display_data;
     led_effect_cfg_t strip_data;
 } mobile_state_t;

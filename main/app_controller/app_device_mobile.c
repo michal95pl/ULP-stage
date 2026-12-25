@@ -8,7 +8,6 @@
 #define STATUS_JSON_BUF_LEN           1024
 #define MOBILE_IDX_STRIP              0
 #define MOBILE_IDX_DISPLAY            1
-#define MOBILE_IDX_STRIP_SECOND_COLOR 2
 
 static char s_status_json_buf[STATUS_JSON_BUF_LEN];
 
@@ -74,12 +73,12 @@ esp_err_t app_device_handle_cmd(const received_cmd_t *cmd)
             return ESP_ERR_INVALID_ARG;
 
         case CMD_SET_COLOR:
-            if (cmd->data.color.index == MOBILE_IDX_STRIP) {
+            if (cmd->data.color.index == 0) {
                 st->strip_data.color1.r = cmd->data.color.r;
                 st->strip_data.color1.g = cmd->data.color.g;
                 st->strip_data.color1.b = cmd->data.color.b;
                 return ESP_OK;
-            } else if (cmd->data.color.index == MOBILE_IDX_STRIP_SECOND_COLOR) {
+            } else if (cmd->data.color.index == 1) {
                 st->strip_data.color2.r = cmd->data.color.r;
                 st->strip_data.color2.g = cmd->data.color.g;
                 st->strip_data.color2.b = cmd->data.color.b;
@@ -109,11 +108,33 @@ esp_err_t app_device_handle_cmd(const received_cmd_t *cmd)
 
         case CMD_SYNC_MODE:
         {
-            bool active = cmd->data.sync_mode.active;
+            bool active = cmd->data.flag.active;
             st->synch = active;
             gui_set_sync_active(active);
+            uint8_t resp = active ? 0x01 : 0x00;
+            return app_tunnel_send_response("WSS", &resp, sizeof(resp));
             return ESP_OK;
         }
+
+        case CMD_SET_BIND:
+        {
+            uint8_t idx = cmd->data.bind.index;
+            st->binds[idx] = cmd->data.bind.effect_id;
+            return ESP_OK;
+        }
+
+        case CMD_SET_BIND_COLOR:
+        {
+            uint8_t idx = cmd->data.color.index;
+            st->bind_colors[idx].r = cmd->data.color.r;
+            st->bind_colors[idx].g = cmd->data.color.g;
+            st->bind_colors[idx].b = cmd->data.color.b;
+            return ESP_OK;
+        }
+
+        case CMD_SET_BIND_ENABLE:
+            st->binds_enabled = cmd->data.flag.active;
+            return ESP_OK;
 
         default:
             return ESP_ERR_NOT_SUPPORTED;
@@ -125,6 +146,8 @@ void app_device_on_espnow_state(espnow_state_t state)
     if (state != ESPNOW_CONNECTED) {
         mobile_state_get()->synch = false;
         gui_set_sync_active(false);
+        uint8_t resp = 0x00;
+        app_tunnel_send_response("WSS", &resp, sizeof(resp));
     }
 }
 

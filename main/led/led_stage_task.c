@@ -125,6 +125,9 @@ static void render_active_effects(const stage_state_t *state, uint32_t dt_ms)
 
 static void led_stage_render_task(void *arg)
 {
+    ws2812_init_spi(&s_digital_strips[0], SPI2_HOST, STAGE_STRIP_0_GPIO, STAGE_LEDS_PER_STRIP);
+    ws2812_init_spi(&s_digital_strips[1], SPI3_HOST, STAGE_STRIP_1_GPIO, STAGE_LEDS_PER_STRIP);
+
     TickType_t last_wake_time = xTaskGetTickCount();
     uint32_t last_ms = (uint32_t)(esp_timer_get_time() / 1000ULL);
 
@@ -147,27 +150,8 @@ static void led_stage_render_task(void *arg)
 
 esp_err_t led_stage_task_start(void)
 {
-    const gpio_num_t gpios[STAGE_DIGITAL_STRIP_COUNT] = {
-        STAGE_STRIP_0_GPIO,
-        STAGE_STRIP_1_GPIO,
-    };
-
-    for (int i = 0; i < STAGE_DIGITAL_STRIP_COUNT; i++) {
-        CHECK_ERR(ws2812_init(&s_digital_strips[i], gpios[i], false));
-    }
-
-    const uart_port_t analog_uarts[STAGE_ANALOG_STRIP_COUNT] = {
-        STAGE_ANALOG_0_UART,
-        STAGE_ANALOG_1_UART,
-    };
-    const gpio_num_t analog_tx_gpios[STAGE_ANALOG_STRIP_COUNT] = {
-        STAGE_ANALOG_0_TX_GPIO,
-        STAGE_ANALOG_1_TX_GPIO,
-    };
-
-    for (int i = 0; i < STAGE_ANALOG_STRIP_COUNT; i++) {
-        CHECK_ERR(analog_led_init(&s_analog_strips[i], analog_uarts[i], analog_tx_gpios[i]));
-    }
+    CHECK_ERR(analog_led_init(&s_analog_strips[0], STAGE_ANALOG_0_UART, STAGE_ANALOG_0_TX_GPIO));
+    CHECK_ERR(analog_led_init(&s_analog_strips[1], STAGE_ANALOG_1_UART, STAGE_ANALOG_1_TX_GPIO));
 
     BaseType_t res = xTaskCreatePinnedToCore(
         led_stage_render_task,

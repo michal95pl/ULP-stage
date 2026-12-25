@@ -26,7 +26,7 @@
 #define RENDER_FRAME_PERIOD_MS      16
 
 #define KEYBOARD_BRIGHTNESS         50
-
+ 
 #define MOBILE_AUDIO_BANDS 5
 #define AUDIO_SYNC_TIMEOUT_MS 500
 
@@ -40,13 +40,9 @@ static float    s_audio_bands[MOBILE_AUDIO_BANDS] = {0};
 static float    s_audio_vu[2] = {0};
 static uint32_t s_audio_last_rx_ms = 0;
 
-
-
-static const led_rgb_t s_keyboard_colors[MOBILE_KEYBOARD_LED_COUNT] = {
-    { .r = 255, .g = 0,   .b = 0   },
-    { .r = 0,   .g = 255, .b = 0   },
-    { .r = 0,   .g = 0,   .b = 255 },
-};
+static uint8_t s_kbd_buf[MOBILE_KEYBOARD_LED_COUNT * 3];
+static led_rgb_t s_last_kbd_colors[MOBILE_KEYBOARD_LED_COUNT];
+static bool s_last_binds_enabled = false;
 
 static ws2812_strip_t s_main_strip;
 static ws2812_strip_t s_keyboard_strip;
@@ -56,7 +52,32 @@ static uint8_t s_strip_buf[2][MOBILE_STRIP_LED_COUNT * 3];
 static uint8_t s_strip_buf_idx = 0;
 static float   s_strip_phase   = 0.0f;
 
-static uint8_t s_kbd_buf[MOBILE_KEYBOARD_LED_COUNT * 3];
+
+static void update_keyboard_leds(const mobile_state_t *state)
+{
+    bool changed = (s_last_binds_enabled != state->binds_enabled) ||
+                   (state->binds_enabled && memcmp(s_last_kbd_colors, state->bind_colors, sizeof(s_last_kbd_colors)) != 0);
+
+    if (!changed || ws2812_is_busy(&s_keyboard_strip)) {
+        return;
+    }
+
+    if (state->binds_enabled) {
+        led_effects_digital_render_custom(
+            s_kbd_buf,
+            MOBILE_KEYBOARD_LED_COUNT,
+            state->bind_colors,
+            KEYBOARD_BRIGHTNESS
+        );
+    } else {
+        memset(s_kbd_buf, 0, sizeof(s_kbd_buf));
+    }
+
+    if (ws2812_send_async(&s_keyboard_strip, s_kbd_buf, sizeof(s_kbd_buf)) == ESP_OK) {
+        memcpy(s_last_kbd_colors, state->bind_colors, sizeof(s_last_kbd_colors));
+        s_last_binds_enabled = state->binds_enabled;
+    }
+}
 
 void led_mobile_task_update_audio(const uint8_t *payload, size_t len)
 {
@@ -71,15 +92,6 @@ void led_mobile_task_update_audio(const uint8_t *payload, size_t len)
     s_audio_vu[1] = (float)payload[6] * inv255;
     s_audio_last_rx_ms = now_ms;
     portEXIT_CRITICAL(&s_audio_mux);
-}
-
-static void send_keyboard_static(void)
-{
-    led_effects_digital_render_custom(s_kbd_buf, MOBILE_KEYBOARD_LED_COUNT, s_keyboard_colors, KEYBOARD_BRIGHTNESS);
-
-    if (!ws2812_is_busy(&s_keyboard_strip)) {
-        ws2812_send_async(&s_keyboard_strip, s_kbd_buf, sizeof(s_kbd_buf));
-    }
 }
 
 static void run_startup_animation(TickType_t *last_wake_time, uint32_t *last_ms)
@@ -99,7 +111,7 @@ static void run_startup_animation(TickType_t *last_wake_time, uint32_t *last_ms)
         }
 
         uint8_t *target_main = s_strip_buf[s_strip_buf_idx];
-        led_effects_digital_render_startup(target_main, MOBILE_STRIP_LED_COUNT, (led_rgb_t){ .r = 255, .g = 255, .b = 255 }, 50, progress);
+        led_effects_digital_render_startup(target_main, MOBILE_STRIP_LED_COUNT, (led_rgb_t){ .r = 255, .g = 255, .b = 255 }, 25, progress);
 
         if (!ws2812_is_busy(&s_main_strip)) {
             if (ws2812_send_async(&s_main_strip, target_main, MOBILE_STRIP_LED_COUNT * 3) == ESP_OK) {
@@ -157,15 +169,21 @@ static void render_active_effects(const mobile_state_t *state, uint32_t dt_ms)
             s_display_buf_idx ^= 1;
         }
     }
+
+    update_keyboard_leds(state);
 }
 
 static void led_mobile_render_task(void *arg)
 {
-    (void)arg;
+    ws2812_init_spi(&s_display_strip, SPI2_HOST, MOBILE_DISPLAY_GPIO, MOBILE_DISPLAY_LED_COUNT);
+    ws2812_init_spi(&s_main_strip, SPI3_HOST, MOBILE_STRIP_GPIO, MOBILE_STRIP_LED_COUNT);
+    ws2812_init_rmt(&s_keyboard_strip, MOBILE_KEYBOARD_GPIO, 96, false);
+
     TickType_t last_wake_time = xTaskGetTickCount();
     uint32_t last_ms = (uint32_t)(esp_timer_get_time() / 1000ULL);
 
-    send_keyboard_static();
+    memset(s_kbd_buf, 0, sizeof(s_kbd_buf));
+    ws2812_send_async(&s_keyboard_strip, s_kbd_buf, sizeof(s_kbd_buf));
 
     run_startup_animation(&last_wake_time, &last_ms);
 
@@ -178,6 +196,7 @@ static void led_mobile_render_task(void *arg)
         last_ms = now_ms;
 
         state_copy = *mobile_state_get();
+        state_copy.strip_data.brightness >>= 2;
         render_active_effects(&state_copy, dt_ms);
 
         vTaskDelayUntil(&last_wake_time, pdMS_TO_TICKS(RENDER_FRAME_PERIOD_MS));
@@ -186,10 +205,6 @@ static void led_mobile_render_task(void *arg)
 
 esp_err_t led_mobile_task_start(void)
 {
-    CHECK_ERR(ws2812_init(&s_main_strip, MOBILE_STRIP_GPIO, false));
-    CHECK_ERR(ws2812_init(&s_keyboard_strip, MOBILE_KEYBOARD_GPIO, false));
-    CHECK_ERR(ws2812_init(&s_display_strip, MOBILE_DISPLAY_GPIO, true));
-
     BaseType_t res = xTaskCreatePinnedToCore(
         led_mobile_render_task,
         "led_mobile_task",

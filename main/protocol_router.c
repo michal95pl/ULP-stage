@@ -147,7 +147,7 @@ esp_err_t protocol_router_parse_frame(const uint8_t *frame, size_t len, received
         case CMD_CODE('S', 'S', 'Y'):
             if (payload_len != 1) return ESP_ERR_INVALID_SIZE;
             out_cmd->type = CMD_SYNC_MODE;
-            out_cmd->data.sync_mode.active = (payload[0] != 0);
+            out_cmd->data.flag.active = (payload[0] != 0);
             return ESP_OK;
 
         case CMD_CODE('W', 'D', 'C'):
@@ -166,6 +166,28 @@ esp_err_t protocol_router_parse_frame(const uint8_t *frame, size_t len, received
             out_cmd->data.color.r = payload[1];
             out_cmd->data.color.g = payload[2];
             out_cmd->data.color.b = payload[3];
+            return ESP_OK;
+
+        case CMD_CODE('W', 'B', 'D'):
+            if (payload_len != 2) return ESP_ERR_INVALID_SIZE;
+            out_cmd->type = CMD_SET_BIND;
+            out_cmd->data.bind.index = payload[0];
+            out_cmd->data.bind.effect_id = payload[1];
+            return ESP_OK;
+
+        case CMD_CODE('W', 'B', 'C'):
+            if (payload_len != 4) return ESP_ERR_INVALID_SIZE;
+            out_cmd->type = CMD_SET_BIND_COLOR;
+            out_cmd->data.color.index = payload[0];
+            out_cmd->data.color.r = payload[1];
+            out_cmd->data.color.g = payload[2];
+            out_cmd->data.color.b = payload[3];
+            return ESP_OK;
+
+        case CMD_CODE('W', 'B', 'E'):
+            if (payload_len != 1) return ESP_ERR_INVALID_SIZE;
+            out_cmd->type = CMD_SET_BIND_ENABLE;
+            out_cmd->data.flag.active = (payload[0] != 0);
             return ESP_OK;
         #endif
 

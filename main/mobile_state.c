@@ -4,19 +4,30 @@
 
 static mobile_state_t s_state = {
     .synch = false,
+    .binds_enabled = false,
+    .binds = {
+        MOBILE_BINDS_FLASH,
+        MOBILE_BINDS_EQ,
+        MOBILE_BINDS_RAINBOW,
+    },
+    .bind_colors = {
+        { .r = 255, .g = 0,   .b = 0 },
+        { .r = 0,   .g = 255, .b = 0 },
+        { .r = 0,   .g = 0,   .b = 255 },
+    },
     .display_data = {
         .display_text = "",
         .text_color = { .r = 255, .g = 255, .b = 255 },
         .eq_color = { .r = 255, .g = 0, .b = 0 },
         .text_speed = 50,
-        .display_brightness = 20,
+        .display_brightness = 100,
         .display_effect = MOBILE_DISPLAY_EFFECT_MATRIX,
     },
     .strip_data = {
         .brightness = 100,
         .speed_effect = 50,
         .effect = LED_EFFECT_SOLID,
-        .color1 = { .r = 255, .g = 255, .b = 255 },
+        .color1 = { .r = 0, .g = 0, .b = 0 },
         .color2 = { .r = 0, .g = 0, .b = 0 },
     },
 };
@@ -107,23 +118,51 @@ size_t mobile_state_encode_json(char *out_buf, size_t buf_size)
     }
 
     cJSON_AddBoolToObject(root, "synch", s_state.synch);
+    cJSON_AddBoolToObject(root, "bindsEnabled", s_state.binds_enabled);
 
-    cJSON *display_obj = encode_display_data(&s_state.display_data);
-    cJSON *strip_obj = encode_strip_data(&s_state.strip_data);
-    if (display_obj == NULL || strip_obj == NULL) {
-        cJSON_Delete(display_obj);
-        cJSON_Delete(strip_obj);
-        cJSON_Delete(root);
-        return -1;
+    cJSON *binds_array = cJSON_AddArrayToObject(root, "binds");
+    if (binds_array == NULL) {
+        goto fail;
+    }
+    for (size_t i = 0; i < 3; i++) {
+        cJSON *num = cJSON_CreateNumber(s_state.binds[i]);
+        if (num == NULL || !cJSON_AddItemToArray(binds_array, num)) {
+            cJSON_Delete(num);
+            goto fail;
+        }
     }
 
-    cJSON_AddItemToObject(root, "displayData", display_obj);
-    cJSON_AddItemToObject(root, "stripData", strip_obj);
+    cJSON *bind_colors_array = cJSON_AddArrayToObject(root, "bindColors");
+    if (bind_colors_array == NULL) {
+        goto fail;
+    }
+    for (size_t i = 0; i < 3; i++) {
+        cJSON *c = encode_rgb(&s_state.bind_colors[i]);
+        if (c == NULL || !cJSON_AddItemToArray(bind_colors_array, c)) {
+            cJSON_Delete(c);
+            goto fail;
+        }
+    }
+
+    cJSON *display_obj = encode_display_data(&s_state.display_data);
+    if (display_obj == NULL || !cJSON_AddItemToObject(root, "displayData", display_obj)) {
+        cJSON_Delete(display_obj);
+        goto fail;
+    }
+
+    cJSON *strip_obj = encode_strip_data(&s_state.strip_data);
+    if (strip_obj == NULL || !cJSON_AddItemToObject(root, "stripData", strip_obj)) {
+        cJSON_Delete(strip_obj);
+        goto fail;
+    }
 
     cJSON_bool ok = cJSON_PrintPreallocated(root, out_buf, (int)buf_size, false);
     cJSON_Delete(root);
-
     return ok ? strlen(out_buf) : -1;
+
+    fail:
+        cJSON_Delete(root);
+        return -1;
 }
 
 static uint8_t s_display_frames[MOBILE_DISPLAY_MAX_FRAME_BYTES];

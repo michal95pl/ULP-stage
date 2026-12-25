@@ -3,13 +3,10 @@
 #include "app_device_handler.h"
 
 #include <string.h>
-#include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
 #include "gui_manager.h"
-
-static const char *TAG = "APP_CTRL";
 
 #define APP_QUEUE_LEN 16
 
@@ -46,8 +43,6 @@ static esp_err_t handle_protocol_cmd(const received_cmd_t *cmd)
         return ESP_ERR_INVALID_ARG;
     }
 
-    ESP_LOGI(TAG, "Handling cmd=%d (tunnel_state=%d)", cmd->type, app_tunnel_get_state());
-
     switch (cmd->type) {
         case CMD_READ_STATUS:
             return app_device_handle_read_status();
@@ -76,11 +71,9 @@ static void handle_wifi_state(wifi_state_t state)
     gui_set_wifi_connected(state == WIFI_APP_CONNECTED);
 
     if (state == WIFI_APP_CONNECTED) {
-        ESP_LOGI(TAG, "Wi-Fi TCP client connected -> sending WHO");
         const char *who = app_device_get_who_payload();
         wifi_tcp_send("WHO", (const uint8_t *)who, strlen(who));
     } else {
-        ESP_LOGW(TAG, "Wi-Fi TCP client disconnected");
         app_tunnel_on_wifi_disconnected();
     }
 }
@@ -89,7 +82,6 @@ static void handle_espnow_state(espnow_state_t state)
 {
     gui_set_espnow_connected(state == ESPNOW_CONNECTED);
 
-    ESP_LOGI(TAG, "ESP-NOW link %s", (state == ESPNOW_CONNECTED) ? "CONNECTED" : "DISCONNECTED");
     app_tunnel_on_espnow_state(state);
     app_device_on_espnow_state(state);
 }
