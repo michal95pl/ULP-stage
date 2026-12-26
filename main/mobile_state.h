@@ -16,7 +16,8 @@ typedef enum {
 } mobile_display_effect_t;
 
 typedef enum {
-    MOBILE_BINDS_FLASH = 0,
+    MOBILE_BIND_NONE = -1,
+    MOBILE_BINDS_FLASH,
     MOBILE_BINDS_EQ,
     MOBILE_BINDS_RAINBOW
 } mobile_binds_t;

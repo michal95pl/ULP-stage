@@ -25,6 +25,7 @@ elseif(CONFIG_DEVICE_MOBILE)
         "app_controller/app_device_mobile.c"
         "led/led_mobile_task.c"
         "led/led_effects_display.c"
+        "led/mobile_binds.c"
     )
 endif()
 
